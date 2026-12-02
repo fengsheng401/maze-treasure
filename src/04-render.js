@@ -54,12 +54,14 @@ function syncProps(view){
   if(!layer)return;
   if(propMap!==view.map){for(const el of propCache.values())el.remove();propCache.clear();propMap=view.map;}
   const cell=cellMetrics(),W=view.map.width,list=new Map();
-  const add=(pos,kind,stun=false)=>list.set(pos+':'+kind,{pos,kind,stun});
+  const add=(pos,kind,stun=false,label='')=>list.set(pos+':'+kind,{pos,kind,stun,label});
   (view.map.items||[]).forEach(item=>{if(view.takenItems&&view.takenItems.has(item.pos))return;if(view.visible.has(item.pos))add(item.pos,'item-'+item.type);});
   (view.map.chests||[]).forEach(chest=>{if(view.visible.has(chest.pos))add(chest.pos,view.openedChests&&view.openedChests.has(chest.pos)?'chest-open':'chest');});
   (view.map.traps||[]).forEach(trap=>{if(trap.hardOnly&&view.difficulty!=='hardcore')return;if(view.visible.has(trap.pos))add(trap.pos,'trap');});
   (view.guards||[]).forEach((guard,i)=>{const pos=view.map.guards[i].path[guard.index];if(view.visible.has(pos))add(pos,'guard',guard.stun>0);});
-  (view.map.doors||[]).forEach(door=>{if(!view.seen.has(door.pos))return;add(door.pos,view.collected.has(view.map.keys[door.key])?'gate-open':'gate');});
+  (view.map.doors||[]).forEach(door=>{if(!view.seen.has(door.pos))return;add(door.pos,view.collected.has(view.map.keys[door.key])?'gate-open':'gate',false,String(door.key+1));});
+  (view.map.keys||[]).forEach((kpos,idx)=>{if(view.collected.has(kpos))return;if(view.visible.has(kpos))add(kpos,'key',false,String(idx+1));});
+  if(view.visible.has(view.map.exit)){add(view.map.exit,view.collected.size===view.map.keys.length?'door-open':'door');}
   for(const [key,el] of propCache){if(!list.has(key)){el.remove();propCache.delete(key);}}
   for(const [key,item] of list){
     let el=propCache.get(key);
@@ -67,7 +69,7 @@ function syncProps(view){
       el=document.createElement('span');
       el.className='prop '+item.kind;
       if(item.kind==='chest'||item.kind==='chest-open'||item.kind==='guard'){const dot=document.createElement('b');el.append(dot);}
-      if(item.kind==='gate'||item.kind==='gate-open'){const num=document.createElement('i');const door=view.map.doors.find(d=>d.pos===item.pos);num.textContent=door?String(door.key+1):'';el.append(num);}
+      if(item.kind==='gate'||item.kind==='gate-open'||item.kind==='key'){const num=document.createElement('i');num.textContent=item.label;el.append(num);}
       layer.append(el);
       propCache.set(key,el);
     }
@@ -86,7 +88,8 @@ function render() {
   const started=performance.now(),view=replay&&replay.view||state;
   fitCell(view.map);
   const canvas=$('maze'),cell=cellMetrics(),ratio=Math.min(window.devicePixelRatio||1,2);
-  const width=view.map.width*cell.width,height=view.map.height*cell.height;
+  const W=view.map.width,H=view.map.height;
+  const width=W*cell.width,height=H*cell.height;
   if(canvas.width!==Math.round(width*ratio)||canvas.height!==Math.round(height*ratio)){canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);canvas.style.width=width+'px';canvas.style.height=height+'px';drawCache.map=null;}
   const ctx=canvas.getContext('2d'),style=getComputedStyle(document.documentElement),color=name=>style.getPropertyValue(name).trim();
   const palette={unseen:color('--unknown'),background:color('--board'),wall:color('--wall'),floor:color('--floor'),visited:color('--muted'),key:color('--gold'),door:color('--muted'),'door open':color('--green'),remembered:color('--memory'),'remembered-wall':color('--memory-wall'),'remembered-floor':color('--memory-floor'),'wall-block':color('--wall-block'),'wall-edge':color('--wall-edge'),'memory-edge':color('--memory-edge'),hint:color('--green')};
@@ -95,37 +98,79 @@ function render() {
   ctx.setTransform(ratio,0,0,ratio,0,0);ctx.font=`${Math.floor(cell.height*.72)}px Consolas,monospace`;ctx.textAlign='center';ctx.textBaseline='middle';
   if(drawCache.map!==view.map||drawCache.key!==paletteKey){ctx.fillStyle=palette.unseen;ctx.fillRect(0,0,width,height);drawCache={map:view.map,key:paletteKey,tiles:new Int32Array(view.map.cells.length).fill(512)};}
   lastRenderCells=0;
-  const px=view.pos%view.map.width,py=Math.floor(view.pos/view.map.width),R=9;
+  const px=view.pos%W,py=Math.floor(view.pos/W),R=9;
+  const isKnownWall=(nx,ny)=>nx>=0&&nx<W&&ny>=0&&ny<H&&view.seen.has(ny*W+nx)&&!!view.map.cells[ny*W+nx];
   for(let id=0;id<view.map.cells.length;id++) {
+    const gx=id%W,gy=Math.floor(id/W);
     const value=tileAt(view,id),dim=value.type==='unseen'||value.type.startsWith('remembered');
-    const bucket=dim?0:Math.min(3,Math.floor(Math.hypot(id%view.map.width-px,Math.floor(id/view.map.width)-py)/R*4));
+    const isWall=value.type==='wall'||value.type==='remembered-wall';
+    const wallMask=isWall?((isKnownWall(gx,gy-1)?1:0)|(isKnownWall(gx+1,gy)?2:0)|(isKnownWall(gx,gy+1)?4:0)|(isKnownWall(gx-1,gy)?8:0)):0;
+    const bucket=dim?0:Math.min(3,Math.floor(Math.hypot(gx-px,gy-py)/R*4));
     const pulse=['key','door open'].includes(value.type)&&!matchMedia('(prefers-reduced-motion: reduce)').matches?Math.round((Math.sin(performance.now()/650)+1)*3):0;
-    const signature=(value.char.charCodeAt(0)<<12)|(TILE_TYPES[value.type]<<6)|(pulse<<2)|bucket;
+    const signature=(wallMask<<26)|(value.char.charCodeAt(0)<<12)|(TILE_TYPES[value.type]<<6)|((id===view.pos?1:0)<<5)|(pulse<<2)|bucket;
     if(drawCache.tiles[id]===signature)continue;drawCache.tiles[id]=signature;lastRenderCells++;
-    const x=id%view.map.width*cell.width,y=Math.floor(id/view.map.width)*cell.height;
+    const x=gx*cell.width,y=gy*cell.height;
     ctx.fillStyle=value.type==='unseen'?palette.unseen:palette.background;ctx.fillRect(x,y,cell.width,cell.height);
-    if(value.type==='unseen'){ctx.fillStyle='rgba(255,255,255,0.13)';ctx.fillRect(x+cell.width/2-1,y+cell.height/2-1,1.5,1.5);continue;}
+    if(value.type==='unseen'){
+      ctx.strokeStyle='rgba(255,255,255,0.025)';
+      ctx.lineWidth=1;
+      ctx.strokeRect(x+0.5,y+0.5,cell.width-1,cell.height-1);
+      if((gx+gy)%2===0){
+        ctx.fillStyle='rgba(255,255,255,0.055)';
+        ctx.fillRect(x+cell.width/2-1,y+cell.height/2-1,1.5,1.5);
+      }
+      continue;
+    }
     const lit=1-bucket*0.10;
-    if(value.type==='wall'||value.type==='remembered-wall'){
+    if(isWall){
       const block=value.type==='wall'?palette['wall-block']:palette['remembered-wall'];
       const edge=value.type==='wall'?palette['wall-edge']:palette['memory-edge'];
+      const topOpen=!(wallMask&1),rightOpen=!(wallMask&2),botOpen=!(wallMask&4),leftOpen=!(wallMask&8);
       ctx.globalAlpha=lit;
-      ctx.fillStyle='#0008';ctx.fillRect(x+2,y+4,cell.width-2,cell.height-4);
-      ctx.fillStyle=block;ctx.fillRect(x+1,y+2,cell.width-2,cell.height-5);
-      const top=ctx.createLinearGradient(x,y,x,y+cell.height*.65);top.addColorStop(0,edge);top.addColorStop(1,block);
-      ctx.fillStyle=top;ctx.fillRect(x+1,y+1,cell.width-3,cell.height*.65);
-      ctx.fillStyle=value.type==='wall'?'#ffffff1e':'#ffffff09';ctx.fillRect(x+1,y+1,cell.width-3,1);
-      ctx.fillStyle='#0005';ctx.fillRect(x+cell.width-3,y+2,2,cell.height-4);ctx.fillRect(x+1,y+cell.height*.65,cell.width-2,cell.height*.22);
+      if(botOpen){
+        ctx.fillStyle='rgba(0,0,0,0.45)';
+        ctx.fillRect(x,y+cell.height-3,cell.width,3);
+      }
+      ctx.fillStyle=block;
+      ctx.fillRect(x,y,cell.width,botOpen?cell.height-3:cell.height);
+      if(topOpen){
+        const top=ctx.createLinearGradient(x,y,x,y+cell.height*.55);
+        top.addColorStop(0,edge);
+        top.addColorStop(1,block);
+        ctx.fillStyle=top;
+        ctx.fillRect(x,y,cell.width,cell.height*.55);
+        ctx.fillStyle=value.type==='wall'?'rgba(255,255,255,0.16)':'rgba(255,255,255,0.05)';
+        ctx.fillRect(x,y,cell.width,1.2);
+      }
+      if(leftOpen){
+        ctx.fillStyle=value.type==='wall'?'rgba(255,255,255,0.10)':'rgba(255,255,255,0.03)';
+        ctx.fillRect(x,y,1.2,botOpen?cell.height-3:cell.height);
+      }
+      if(rightOpen){
+        ctx.fillStyle='rgba(0,0,0,0.32)';
+        ctx.fillRect(x+cell.width-1.5,y,1.5,botOpen?cell.height-3:cell.height);
+      }
       ctx.globalAlpha=1;continue;
     }
-    ctx.globalAlpha=lit;ctx.fillStyle=value.type==='remembered-floor'?palette['remembered-floor']:palette.floor;ctx.fillRect(x,y,cell.width,cell.height);
+    ctx.globalAlpha=lit;
+    ctx.fillStyle=value.type==='remembered-floor'?palette['remembered-floor']:palette.floor;
+    ctx.fillRect(x,y,cell.width,cell.height);
+    ctx.strokeStyle='rgba(0,0,0,0.12)';
+    ctx.lineWidth=1;
+    ctx.strokeRect(x+0.5,y+0.5,cell.width-1,cell.height-1);
     if(value.type==='remembered-floor'){ctx.globalAlpha=1;continue;}
     ctx.save();ctx.beginPath();ctx.rect(x,y,cell.width,cell.height);ctx.clip();
-    if(value.type==='key')ctx.font=`bold ${Math.floor(cell.height*.86)}px Consolas,monospace`;
-    if(value.type==='key'||value.type==='door open'){ctx.shadowColor=value.type==='key'?palette.key:'#8fe6ac';ctx.shadowBlur=12+pulse*2;ctx.globalAlpha=.95;}
-    if(value.type==='gate'){ctx.fillStyle='#3a2925';ctx.fillRect(x+2,y+1,cell.width-4,cell.height-2);ctx.strokeStyle=palette.gate;ctx.strokeRect(x+3,y+2,cell.width-6,cell.height-4);}
-    if(!['item','chest','trap','guard','gate','gate-open'].includes(value.type)){ctx.fillStyle=value.type==='door open'?'#9ce8b3':palette[value.type];ctx.fillText(value.char,x+cell.width/2,y+cell.height/2);}
-    if(value.type.startsWith('door')){ctx.strokeStyle=value.type==='door open'?'#9ce8b3':palette[value.type];ctx.strokeRect(x+2,y+2,cell.width-4,cell.height-4);}
+    const isDomProp=['item','chest','trap','guard','gate','gate-open'].includes(value.type)||(value.type==='key'&&!(view.isReplay&&view.visited.has(id)))||value.type==='door'||value.type==='door open';
+    if(value.type==='visited'&&id!==view.pos){
+      ctx.fillStyle=palette.visited;
+      ctx.globalAlpha=lit*0.45;
+      ctx.beginPath();
+      ctx.arc(x+cell.width/2,y+cell.height/2,Math.max(1.5,cell.width*0.09),0,Math.PI*2);
+      ctx.fill();
+    }else if(!isDomProp){
+      ctx.fillStyle=palette[value.type];
+      ctx.fillText(value.char,x+cell.width/2,y+cell.height/2);
+    }
     ctx.restore();
     ctx.globalAlpha=1;
   }
@@ -143,7 +188,7 @@ function renderHUD() {
   endlessButton.setAttribute('aria-pressed',String(state.mode==='endless'));
   $('replay-label').textContent=replay?`回放 ${replay.index} / ${lastWin.route.length-1}`:'路线回放';
   const unlocked=state.collected.size===state.map.keys.length;
-  $('objective').textContent=unlocked?'出口发出绿光，前往 E 处通关。':'数字钥匙开启相同编号的锁门；集齐后前往 E。';
+  $('objective').textContent=unlocked?'出口已开启，前往发光传送门通关。':'数字钥匙开启相同编号的锁门；集齐后前往出口。';
   const torchSeconds=Math.ceil(Math.max(0,state.torchUntil-state.elapsed)/1000);
   $('inventory').textContent=`${torchSeconds?'火把 '+torchSeconds+' 秒':'火把：未点燃'} · ${state.compass?'罗盘已启用':'罗盘：未找到'} · 宝箱 ${state.openedChests.size}/${state.map.chests&&state.map.chests.length||0}`;
   $('difficulty').disabled=!!replay||state.mode==='tutorial';$('pause').disabled=!!replay||!['ready','playing'].includes(state.status);
