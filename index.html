@@ -1318,6 +1318,9 @@
   @media(max-width:760px) { #level-list { grid-template-columns: 1fr; } .chapter > p:not(.eyebrow) { min-height: 0; } #achievement-list { grid-template-columns: 1fr; } }
   .mobile-menu > summary { display: none; }
   #mute { flex: none; min-height: 38px; white-space: nowrap; }
+  .header-quick-settings { display: flex; align-items: center; gap: 8px; flex: none; margin-right: auto; }
+  .header-quick-settings label.small { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .header-quick-settings select, .header-quick-settings .button { min-height: 38px; white-space: nowrap; }
   #fullscreen { flex: none; min-height: 38px; border-color: var(--gold); color: var(--gold); white-space: nowrap; }
   .board-top #pause { padding: 5px 13px; margin-left: auto; }
   #maze-stage { touch-action: none; overscroll-behavior: contain; }
@@ -1342,6 +1345,12 @@
     .mobile-menu > summary { display: block; min-width: 68px; min-height: 40px; text-align: center; }
     .mobile-menu > nav { position: absolute; top: 58px; right: 0; width: min(340px,calc(100vw - 24px)); max-width: none; z-index: 25; padding: 14px; display: grid; grid-template-columns: 1fr 1fr; border-radius: 12px; background: var(--panel); border: 1px solid var(--panel-line); box-shadow: 0 18px 50px rgba(0,0,0,.75); max-height: 65dvh; overflow-y: auto; }
     .topbar .button,.topbar select { min-height: 44px; font-size: 13px; padding: 8px; }
+  }
+  @media (max-width:600px) {
+    header { flex-wrap: wrap; }
+    .header-quick-settings { order: 5; flex: 1 1 100%; margin-right: 0; justify-content: flex-end; }
+    .mobile-menu { margin-left: auto; }
+    .mobile-menu > nav { top: calc(100% + 6px); }
   }
   @media(max-width:600px) {
     .shell { padding: 0 12px; }
@@ -1444,6 +1453,14 @@ stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin=
 <path d="M13.6 13.6 16.2 11" />
 </svg></span>微型冒险</div>
 <button class="button secondary" id="mute" type="button" title="同时控制背景音乐和游戏音效">声音：关</button>
+<div class="header-quick-settings">
+<label class="small">曲目 <select id="bgm-track" aria-label="选择背景音乐曲目" title="切换背景音乐曲目">
+<option value="0">午后（原曲）</option>
+<option value="1">激昂</option>
+<option value="2">史诗</option>
+</select></label>
+<button class="button secondary" id="large-toggle" aria-pressed="false" title="放大字体，地图可滚动">大字：关</button>
+</div>
 <button class="button" id="fullscreen" type="button" aria-pressed="false" hidden>全屏游玩</button>
 <details class="mobile-menu" id="game-menu" open>
 <summary class="button secondary">菜单</summary>
@@ -1622,12 +1639,6 @@ style="position:fixed;right:18px;bottom:18px;max-width:min(430px,90vw);padding:1
 <div class="form-row">
 <label><input type="checkbox" id="high-contrast" aria-label="高对比模式"> 高对比模式</label>
 <label><input type="checkbox" id="music-toggle" aria-label="背景音乐"> 背景音乐</label>
-<label class="small">曲目 <select id="bgm-track" aria-label="选择背景音乐曲目" title="切换背景音乐曲目">
-<option value="0">午后（原曲）</option>
-<option value="1">激昂</option>
-<option value="2">史诗</option>
-</select></label>
-<button class="button secondary" id="large-toggle" aria-pressed="false" title="放大字体，地图可滚动">大字：关</button>
 </div>
 <div class="form-row settings-extra-actions">
 <button class="button secondary" id="stats-open">旅程统计</button>

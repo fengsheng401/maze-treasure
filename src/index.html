@@ -20,6 +20,14 @@ stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin=
 <path d="M13.6 13.6 16.2 11" />
 </svg></span>微型冒险</div>
 <button class="button secondary" id="mute" type="button" title="同时控制背景音乐和游戏音效">声音：关</button>
+<div class="header-quick-settings">
+<label class="small">曲目 <select id="bgm-track" aria-label="选择背景音乐曲目" title="切换背景音乐曲目">
+<option value="0">午后（原曲）</option>
+<option value="1">激昂</option>
+<option value="2">史诗</option>
+</select></label>
+<button class="button secondary" id="large-toggle" aria-pressed="false" title="放大字体，地图可滚动">大字：关</button>
+</div>
 <button class="button" id="fullscreen" type="button" aria-pressed="false" hidden>全屏游玩</button>
 <details class="mobile-menu" id="game-menu" open>
 <summary class="button secondary">菜单</summary>
@@ -198,12 +206,6 @@ style="position:fixed;right:18px;bottom:18px;max-width:min(430px,90vw);padding:1
 <div class="form-row">
 <label><input type="checkbox" id="high-contrast" aria-label="高对比模式"> 高对比模式</label>
 <label><input type="checkbox" id="music-toggle" aria-label="背景音乐"> 背景音乐</label>
-<label class="small">曲目 <select id="bgm-track" aria-label="选择背景音乐曲目" title="切换背景音乐曲目">
-<option value="0">午后（原曲）</option>
-<option value="1">激昂</option>
-<option value="2">史诗</option>
-</select></label>
-<button class="button secondary" id="large-toggle" aria-pressed="false" title="放大字体，地图可滚动">大字：关</button>
 </div>
 <div class="form-row settings-extra-actions">
 <button class="button secondary" id="stats-open">旅程统计</button>
