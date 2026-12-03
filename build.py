@@ -9,6 +9,7 @@
   · 合并后会自检，任何一项不对就报错退出、不写文件。
 """
 
+import base64
 import os
 import re
 import sys
@@ -51,8 +52,19 @@ def main():
         js_names.append(m.group(1))
         return "<script>\n" + read_part(m.group(1)) + "\n  </script>"
 
+    def bgm_repl(m):
+        parts = []
+        for rel in m.group(1).split("|"):
+            path = os.path.join(SRC, rel.strip())
+            if not os.path.exists(path):
+                sys.exit("缺少音频文件：" + path)
+            with open(path, "rb") as f:
+                parts.append(base64.b64encode(f.read()).decode("ascii"))
+        return '<script type="text/plain"\n    id="bgm-data">' + "|".join(parts) + "</script>"
+
     html = re.sub(r'<link rel="stylesheet" href="([^"]+\.css)">', css_repl, html)
     html = re.sub(r'<script src="([^"]+\.js)"></script>', js_repl, html)
+    html = re.sub(r'<script type="text/plain" id="bgm-data" data-src="([^"]+)"></script>', bgm_repl, html)
 
     # ---------- 产物自检 ----------
     problems = []
