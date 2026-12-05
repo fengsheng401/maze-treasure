@@ -1,12 +1,14 @@
-/* 背景音乐：三首内嵌音频（原曲 MP3 + 两首 AAC），解码成 Blob 交给 <audio> 播，主线程不做实时解码，避免卡按键 */
+/* 背景音乐：五首内嵌音频（原曲 MP3 + 四首 AAC），解码成 Blob 交给 <audio> 播，主线程不做实时解码，避免卡按键 */
 let bgmEl=null,bgmDucked=false,bgmWarned=false,bgmPreparing=false,bgmPrepared=false;
 const bgmUrls=[];
 const BGM_VOLUME=0.5;
 /* 顺序必须与 index.html 里 #bgm-data 用 | 分隔的顺序一致 */
 const BGM_TRACKS=[
-  {name:'原曲 · 午后',mime:'audio/mpeg'},
-  {name:'Sugar Rush Quest',mime:'audio/mp4'},
-  {name:'Before the Map Unfolds',mime:'audio/mp4'}
+  {name:'Afternoon Breeze (午后原曲)',mime:'audio/mpeg'},
+  {name:'Sugar Rush Quest (雀跃冒险)',mime:'audio/mp4'},
+  {name:'Beyond the Old Stone (古石之外)',mime:'audio/mp4'},
+  {name:'Sunlit Peak Ascent (破晓登峰)',mime:'audio/mp4'},
+  {name:'Path of the Gilded Lance (鎏金之枪)',mime:'audio/mp4'}
 ];
 function bgmTrackIndex(){
   const t=save.prefs.bgmTrack;
