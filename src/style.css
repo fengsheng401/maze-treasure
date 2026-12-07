@@ -221,6 +221,12 @@
     margin: auto;
   }
 
+  @media (min-width: 1400px) and (pointer: fine) {
+    body {
+      zoom: 1.1;
+    }
+  }
+
   header {
     display: flex;
     align-items: center;
@@ -1429,4 +1435,85 @@
   /* ===== [04] 访问量统计容器 ===== */
   #busuanzi_container_site_pv {
     display: none !important;
+  }
+
+  /* ===== [05] 内嵌贪吃蛇小游戏 ===== */
+  #snake-dialog {
+    width: min(440px, 94vw);
+  }
+  #snake-dialog h2 {
+    margin: 4px 0 12px;
+  }
+  .snake-hud {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .snake-hud strong {
+    color: var(--gold);
+    font-family: var(--mono);
+    font-size: 16px;
+  }
+  .snake-hud .status-tag {
+    margin-left: auto;
+  }
+  .snake-stage {
+    display: flex;
+    justify-content: center;
+    padding: 10px;
+    border-radius: 10px;
+    border: 1px solid var(--panel-line);
+    background: var(--board);
+    touch-action: none;
+  }
+  #snake-canvas {
+    display: block;
+    width: min(360px, 100%);
+    aspect-ratio: 1 / 1;
+    height: auto;
+    border-radius: 6px;
+  }
+  .snake-actions {
+    margin-top: 12px;
+  }
+  .snake-actions .button {
+    flex: 1;
+  }
+  .snake-dpad {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    max-width: 210px;
+    margin: 12px auto 0;
+  }
+  .snake-dpad button {
+    min-height: 42px;
+    font-size: 16px;
+    touch-action: manipulation;
+    user-select: none;
+  }
+  .snake-dpad [data-snake-dir="up"] {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .snake-dpad [data-snake-dir="left"] {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .snake-dpad [data-snake-dir="down"] {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .snake-dpad [data-snake-dir="right"] {
+    grid-column: 3;
+    grid-row: 2;
+  }
+  .snake-tip {
+    margin: 10px 0 0;
+    color: var(--muted);
+    text-align: center;
   }

@@ -55,6 +55,7 @@ stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin=
 <button class="button secondary" id="level-select">选关</button>
 <button class="button secondary" id="endless" aria-pressed="false"
 title="进入随机迷宫无限续关；再点一次退出，回到战役当前关">无尽模式</button>
+<button class="button secondary" id="snake-open" type="button" title="打开内嵌贪吃蛇小游戏">贪吃蛇</button>
 <button class="button secondary" id="settings-open" aria-label="打开游戏设置">设置</button>
 </nav>
 </details>
@@ -293,6 +294,30 @@ style="position:fixed;right:18px;bottom:18px;max-width:min(430px,90vw);padding:1
 <h2 id="levels-title">地城编年史</h2>
 <p>三章十五道门。已通关关卡保留评级、最好步数与最快时间。</p>
 <div id="level-list"></div>
+</dialog>
+<dialog id="snake-dialog" aria-labelledby="snake-title">
+<button class="button secondary dialog-close" data-close="snake-dialog" aria-label="关闭贪吃蛇">关闭</button>
+<p class="eyebrow">RELIC SNAKE / MINI GAME</p>
+<h2 id="snake-title">遗迹贪吃蛇</h2>
+<div class="snake-hud" aria-live="polite">
+<span>得分 <strong id="snake-score">0</strong></span>
+<span>最高 <strong id="snake-best">0</strong></span>
+<span class="status-tag" id="snake-status">准备就绪</span>
+</div>
+<div class="snake-stage" id="snake-stage">
+<canvas id="snake-canvas" width="360" height="360" role="img" aria-label="贪吃蛇游戏画布"></canvas>
+</div>
+<div class="actions snake-actions">
+<button class="button" id="snake-start" type="button">开始</button>
+<button class="button secondary" id="snake-pause" type="button" disabled>暂停</button>
+</div>
+<div class="snake-dpad" aria-label="贪吃蛇方向键">
+<button class="button secondary" type="button" data-snake-dir="up" aria-label="向上">▲</button>
+<button class="button secondary" type="button" data-snake-dir="left" aria-label="向左">◀</button>
+<button class="button secondary" type="button" data-snake-dir="down" aria-label="向下">▼</button>
+<button class="button secondary" type="button" data-snake-dir="right" aria-label="向右">▶</button>
+</div>
+<p class="small snake-tip">方向键 / <kbd>WASD</kbd> 移动，<kbd>Space</kbd> 开始或暂停；手机可在画布滑动或点击方向键。</p>
 </dialog>
 </div>
 <section id="ending" hidden aria-labelledby="ending-title" tabindex="-1">

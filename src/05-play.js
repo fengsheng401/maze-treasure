@@ -217,3 +217,216 @@ $('avatar-skin').onchange=()=>{save.prefs.avatarSkin=$('avatar-skin').value;writ
 $('mute').onclick=toggleMute;document.addEventListener('click',initAudio,{capture:true});applyPreferences();
 loadRequestedLevel();if(!save.tutorialDone)startTutorial();if(storageWarning)tell(storageWarning);setInterval(tick,250);
 setInterval(()=>{if(state&&!document.hidden&&!document.querySelector('dialog[open]'))render();},160);
+
+/* ===== [J10] 内嵌贪吃蛇小游戏 ===== */
+(function(){
+  const dialog=$('snake-dialog'),openBtn=$('snake-open'),canvas=$('snake-canvas');
+  if(!dialog||!openBtn||!canvas)return;
+  const ctx=canvas.getContext('2d');
+  const scoreEl=$('snake-score'),bestEl=$('snake-best'),statusEl=$('snake-status');
+  const startBtn=$('snake-start'),pauseBtn=$('snake-pause');
+  const GRID=20,BEST_KEY='ascii-vault-snake-best-v1';
+  const VEC={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+  const OPP={up:'down',down:'up',left:'right',right:'left'};
+
+  let best=0;
+  try{const raw=Number(localStorage.getItem(BEST_KEY));if(Number.isSafeInteger(raw)&&raw>0)best=raw;}catch(_){}
+
+  const game={snake:[],dir:'right',queue:[],food:{x:14,y:10},score:0,status:'ready',timer:null,swipe:null};
+
+  function playSfx(name){try{if(typeof sound==='function')sound(name);}catch(_){}}
+  function saveBest(val){best=val;try{localStorage.setItem(BEST_KEY,String(val));}catch(_){}}
+  function stepInterval(){return Math.max(75,150-Math.floor(game.score/10)*3);}
+
+  function placeFood(){
+    const occupied=new Set(game.snake.map(p=>p.y*GRID+p.x));
+    const free=[];
+    for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++)if(!occupied.has(y*GRID+x))free.push({x,y});
+    if(!free.length)return false;
+    game.food=free[Math.floor(Math.random()*free.length)];
+    return true;
+  }
+
+  function resetGame(){
+    clearTimeout(game.timer);game.timer=null;
+    game.snake=[{x:10,y:10},{x:9,y:10},{x:8,y:10}];
+    game.dir='right';game.queue=[];game.score=0;game.status='ready';
+    placeFood();syncUI();draw();
+  }
+
+  function syncUI(){
+    scoreEl.textContent=String(game.score);
+    bestEl.textContent=String(best);
+    const labels={ready:'准备就绪',playing:'进行中',paused:'已暂停',over:'游戏结束',won:'满屏通关'};
+    statusEl.textContent=labels[game.status]||'';
+    startBtn.textContent=(game.status==='over'||game.status==='won'||game.status==='playing')?'重新开始':'开始';
+    pauseBtn.disabled=!(game.status==='playing'||game.status==='paused');
+    pauseBtn.textContent=game.status==='paused'?'继续':'暂停';
+  }
+
+  function cssVar(name,fallback){return getComputedStyle(document.documentElement).getPropertyValue(name).trim()||fallback;}
+
+  function draw(){
+    const size=Math.min(360,Math.max(240,canvas.clientWidth||360));
+    const ratio=Math.min(window.devicePixelRatio||1,2);
+    if(canvas.width!==Math.round(size*ratio)||canvas.height!==Math.round(size*ratio)){
+      canvas.width=Math.round(size*ratio);canvas.height=Math.round(size*ratio);
+    }
+    ctx.setTransform(ratio,0,0,ratio,0,0);
+    const cell=size/GRID;
+    const bg=cssVar('--board','#0d0907'),line=cssVar('--line','rgba(255,224,185,0.12)');
+    const gold=cssVar('--gold','#ffd166'),green=cssVar('--green','#52e3a6');
+    const danger=cssVar('--danger','#ff7a70'),text=cssVar('--text','#f9efe4');
+
+    ctx.fillStyle=bg;ctx.fillRect(0,0,size,size);
+    ctx.strokeStyle=line;ctx.lineWidth=1;
+    for(let i=1;i<GRID;i++){
+      const p=Math.round(i*cell)+0.5;
+      ctx.beginPath();ctx.moveTo(p,0);ctx.lineTo(p,size);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(0,p);ctx.lineTo(size,p);ctx.stroke();
+    }
+
+    // 食物（遗迹宝石）
+    if(game.food){
+      const fx=(game.food.x+0.5)*cell,fy=(game.food.y+0.5)*cell,r=cell*0.34;
+      ctx.save();
+      ctx.fillStyle=gold;ctx.shadowColor=gold;ctx.shadowBlur=8;
+      ctx.beginPath();ctx.arc(fx,fy,r,0,Math.PI*2);ctx.fill();
+      ctx.restore();
+    }
+
+    // 蛇身与蛇头
+    for(let i=game.snake.length-1;i>=0;i--){
+      const seg=game.snake[i],pad=i===0?1.2:2;
+      const x=seg.x*cell+pad,y=seg.y*cell+pad,w=cell-pad*2,h=cell-pad*2;
+      ctx.fillStyle=i===0?green:(game.status==='over'?danger:green);
+      ctx.globalAlpha=i===0?1:Math.max(0.42,0.92-i*0.02);
+      ctx.beginPath();
+      if(ctx.roundRect)ctx.roundRect(x,y,w,h,i===0?5:4);
+      else ctx.rect(x,y,w,h);
+      ctx.fill();
+    }
+    ctx.globalAlpha=1;
+
+    // 蛇头眼睛
+    if(game.snake.length){
+      const head=game.snake[0],cx=(head.x+0.5)*cell,cy=(head.y+0.5)*cell,o=cell*0.18;
+      const eyes=game.dir==='up'?[[-o,-o],[o,-o]]:game.dir==='down'?[[-o,o],[o,o]]:game.dir==='left'?[[-o,-o],[-o,o]]:[[o,-o],[o,o]];
+      ctx.fillStyle=bg;
+      for(const [ex,ey] of eyes){ctx.beginPath();ctx.arc(cx+ex,cy+ey,Math.max(1.4,cell*0.08),0,Math.PI*2);ctx.fill();}
+    }
+
+    if(game.status==='paused'||game.status==='over'||game.status==='won'||game.status==='ready'){
+      ctx.fillStyle='rgba(0,0,0,0.52)';ctx.fillRect(0,0,size,size);
+      ctx.fillStyle=text;ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.font='600 18px system-ui,sans-serif';
+      const title=game.status==='ready'?'按方向键或点击开始':game.status==='paused'?'已暂停':game.status==='won'?'满屏通关！':'游戏结束';
+      ctx.fillText(title,size/2,size/2-12);
+      ctx.fillStyle=gold;ctx.font='13px system-ui,sans-serif';
+      const sub=game.status==='over'||game.status==='won'?`本局得分 ${game.score} · 按空格或点重新开始`:'空格键可随时暂停';
+      ctx.fillText(sub,size/2,size/2+14);
+    }
+  }
+
+  function scheduleNext(){
+    clearTimeout(game.timer);
+    if(game.status!=='playing'||!dialog.open)return;
+    game.timer=setTimeout(step,stepInterval());
+  }
+
+  function step(){
+    if(game.status!=='playing'||!dialog.open)return;
+    if(game.queue.length)game.dir=game.queue.shift();
+    const [dx,dy]=VEC[game.dir];
+    const next={x:game.snake[0].x+dx,y:game.snake[0].y+dy};
+    const ate=game.food&&next.x===game.food.x&&next.y===game.food.y;
+    const bodyLimit=ate?game.snake.length:game.snake.length-1;
+    const hitWall=next.x<0||next.x>=GRID||next.y<0||next.y>=GRID;
+    let hitSelf=false;
+    for(let i=0;i<bodyLimit;i++)if(game.snake[i].x===next.x&&game.snake[i].y===next.y){hitSelf=true;break;}
+    if(hitWall||hitSelf){
+      game.status='over';playSfx('locked');syncUI();draw();return;
+    }
+    game.snake.unshift(next);
+    if(ate){
+      game.score+=10;
+      if(game.score>best)saveBest(game.score);
+      playSfx('key');
+      if(!placeFood()){game.status='won';syncUI();draw();return;}
+    }else{
+      game.snake.pop();
+    }
+    syncUI();draw();scheduleNext();
+  }
+
+  function startGame(){
+    if(game.status==='over'||game.status==='won')resetGame();
+    if(game.status==='ready'||game.status==='paused'){
+      game.status='playing';syncUI();draw();scheduleNext();
+    }
+  }
+
+  function toggleSnakePause(){
+    if(game.status==='playing'){clearTimeout(game.timer);game.status='paused';syncUI();draw();}
+    else if(game.status==='paused'){game.status='playing';syncUI();draw();scheduleNext();}
+    else startGame();
+  }
+
+  function steer(dir){
+    if(!VEC[dir]||!dialog.open)return;
+    if(game.status==='ready'){
+      if(dir!==OPP[game.dir])game.dir=dir;
+      startGame();return;
+    }
+    if(game.status!=='playing')return;
+    const last=game.queue.length?game.queue[game.queue.length-1]:game.dir;
+    if(dir!==last&&dir!==OPP[last]&&game.queue.length<2)game.queue.push(dir);
+  }
+
+  openBtn.addEventListener('click',()=>{
+    if(typeof stopAutoWalk==='function')stopAutoWalk();
+    if(typeof stopMovement==='function')stopMovement();
+    if(typeof tick==='function')tick();
+    resetGame();
+    dialog.showModal();
+    draw();
+  });
+
+  dialog.addEventListener('close',()=>{
+    clearTimeout(game.timer);game.timer=null;
+    lastTick=performance.now();
+    if(typeof renderHUD==='function')renderHUD();
+    try{$('maze').focus({preventScroll:true});}catch(_){}
+  });
+
+  startBtn.addEventListener('click',()=>{
+    if(game.status==='playing'||game.status==='over'||game.status==='won')resetGame();
+    startGame();
+  });
+  pauseBtn.addEventListener('click',toggleSnakePause);
+
+  document.querySelectorAll('[data-snake-dir]').forEach(btn=>{
+    btn.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();steer(btn.dataset.snakeDir);});
+    btn.addEventListener('click',e=>{if(e.detail===0)steer(btn.dataset.snakeDir);});
+  });
+
+  canvas.addEventListener('pointerdown',e=>{if(e.isPrimary&&e.button===0){game.swipe={id:e.pointerId,x:e.clientX,y:e.clientY};}});
+  canvas.addEventListener('pointermove',e=>{
+    if(!game.swipe||game.swipe.id!==e.pointerId)return;
+    const dx=e.clientX-game.swipe.x,dy=e.clientY-game.swipe.y;
+    if(Math.max(Math.abs(dx),Math.abs(dy))<18)return;
+    steer(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'));
+    game.swipe={id:e.pointerId,x:e.clientX,y:e.clientY};
+  });
+  for(const t of ['pointerup','pointercancel'])canvas.addEventListener(t,()=>{game.swipe=null;});
+
+  document.addEventListener('keydown',e=>{
+    if(!dialog.open||e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return;
+    const k=e.key.length===1?e.key.toLowerCase():e.key;
+    const map={ArrowUp:'up',w:'up',ArrowDown:'down',s:'down',ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right'};
+    if(map[k]){e.preventDefault();steer(map[k]);return;}
+    if(e.key===' '){e.preventDefault();if(game.status==='over'||game.status==='won'){resetGame();startGame();}else toggleSnakePause();}
+  });
+
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&game.status==='playing')toggleSnakePause();});
+})();

@@ -96,7 +96,7 @@ function schedulePrepare(){
 document.addEventListener('pointerdown',function(event){
   const target=event.target;
   if(target&&target.closest&&target.closest('#maze-stage')){try{$('maze').focus({preventScroll:true});}catch(error){}return;}
-  if(target&&target.closest&&!target.closest('select,input,textarea,[contenteditable="true"]')){try{$('maze').focus({preventScroll:true});}catch(error){}}
+  if(target&&target.closest&&!target.closest('select,input,textarea,[contenteditable="true"],#snake-dialog')){try{$('maze').focus({preventScroll:true});}catch(error){}}
 },true);
 if(document.readyState==='complete')schedulePrepare();
 else window.addEventListener('load',schedulePrepare);
